@@ -1,10 +1,76 @@
+
 <?php
-/* =========================================================
-   index.php - Landing page maritimhub
-   KSOP Kelas III Tanjung Wangi
-   ========================================================= */
+require_once __DIR__ . "/../koneksi.php";
+
+/* Proses pengecekan nomor antrean */
+if (isset($_GET['aksi']) && $_GET['aksi'] === 'cek_status') {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $nomor = strtoupper(trim($_GET['nomor'] ?? ''));
+
+    if ($nomor === '') {
+        echo json_encode([
+            'success' => false,
+            'message' => 'Nomor antrean wajib diisi.'
+        ]);
+        exit;
+    }
+
+    // Mengubah A-001 menjadi 001 untuk pencarian database
+    
+$nomor = strtoupper(trim($_GET['nomor'] ?? ''));
+
+$sql = "SELECT
+            a.nomor_antrian,
+            a.kode,
+            a.tanggal_antre,
+            a.status,
+            l.nama_layanan
+        FROM antrean a
+        INNER JOIN layanan l
+            ON a.id_layanan = l.id_layanan
+        WHERE UPPER(a.nomor_antrian) = ?
+           OR UPPER(a.kode) = ?
+        ORDER BY a.tanggal_antre DESC
+        LIMIT 1";
+
+$stmt = mysqli_prepare($conn, $sql);
+
+mysqli_stmt_bind_param($stmt, "ss", $nomor, $nomor);
+
+mysqli_stmt_execute($stmt);
+
+$result = mysqli_stmt_get_result($stmt);
+$data = mysqli_fetch_assoc($result);
+
+
+    if ($data) {
+        echo json_encode([
+            'success' => true,
+            'data' => [
+                'nomor' => $data['nomor_antrian'],
+                'kode' => $data['kode'],
+                'layanan' => $data['nama_layanan'],
+                'status' => $data['status'],
+                'tanggal' => $data['tanggal_antre']
+            ]
+        ]);
+    } else {
+        echo json_encode([
+            'success' => false,
+            'message' => 'Nomor antrean tidak ditemukan.'
+        ]);
+    }
+
+    mysqli_stmt_close($stmt);
+    exit;
+}
+
 $tahun = date('Y');
+
+// Lanjutkan kode pengambilan daftar layanan yang sudah ada di sini
 ?>
+
 <!doctype html>
 <html lang="id">
   <head>
@@ -143,7 +209,7 @@ $tahun = date('Y');
               <input
                 id="cekNomor"
                 type="text"
-                placeholder="Contoh: 00001"
+                placeholder="Contoh: A-001"
                 autocomplete="off"
                 aria-label="Nomor permohonan"
               />
@@ -408,7 +474,7 @@ $tahun = date('Y');
         <p class="dlg-catatan" id="dlgCatatan"></p>
 
         <div class="dlg-aksi">
-          <a class="btn-antrean" id="dlgAntrean" href="antrean.php">
+          <a class="btn-antrean" id="dlgAntrean" href="../antrean/antrean.php">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
               <path d="M13 5v2" /><path d="M13 17v2" /><path d="M13 11v2" />
@@ -420,6 +486,13 @@ $tahun = date('Y');
       </div>
     </dialog>
 
-    <script src="script.js"></script>
+        <script>
+window.DATA_LAYANAN_DB = <?= json_encode(
+    $layananDb,
+    JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+) ?>;
+</script>
+
+<script src="script.js?v=3"></script>
   </body>
 </html>

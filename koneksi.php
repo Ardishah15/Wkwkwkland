@@ -8,7 +8,7 @@
 $DB_HOST = 'localhost';
 $DB_USER = 'root';
 $DB_PASS = '';
-$DB_NAME = 'db_ksop';
+$DB_NAME = 'db_ksop_baru';
 
 /* zona waktu WIB (XAMPP bawaan sering memakai Europe/Berlin) */
 date_default_timezone_set('Asia/Jakarta');

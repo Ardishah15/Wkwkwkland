@@ -17,7 +17,7 @@
    ikon yang tersedia: kapal, berkas, sertifikat, jangkar
 ===================================================== */
 
-const ALAMAT_ANTREAN = "antrean.html"; // halaman untuk mengambil antrean
+const ALAMAT_ANTREAN = "../antrean/antrean.php"; // halaman untuk mengambil antrean
 
 const LAYANAN = [
   {
@@ -396,29 +396,45 @@ if (dlg) {
 ===================================================== */
 
 async function ambilStatus(nomor) {
-  /* ---- GANTI DENGAN INI SAAT DATABASE SIAP ----
-  const r = await fetch("cek-status.php?nomor=" + encodeURIComponent(nomor));
-  if (!r.ok) return null;
-  return await r.json();
-  // bentuk data: { nomor, layanan, status, diperbarui }
-  // status: "menunggu" | "disetujui" | "ditolak"
-  ----------------------------------------------- */
+  try {
+    const response = await fetch(
+      `index.php?aksi=cek_status&nomor=${encodeURIComponent(nomor)}`,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+        },
+      },
+    );
 
-  // DATA CONTOH (hanya untuk melihat desain)
-  await new Promise((selesai) => setTimeout(selesai, 900));
-  const angka = parseInt(String(nomor).replace(/\D/g, ""), 10);
-  if (isNaN(angka)) return null;
+    if (!response.ok) {
+      throw new Error("Gagal menghubungi server.");
+    }
 
-  return {
-    nomor: nomor.toUpperCase(),
-    layanan: LAYANAN[angka % LAYANAN.length].judul,
-    status: ["menunggu", "disetujui", "ditolak"][angka % 3],
-    diperbarui: new Date().toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }),
-  };
+    const hasil = await response.json();
+
+    if (!hasil.success) {
+      return null;
+    }
+
+    return {
+      nomor: hasil.data.nomor,
+      kode: hasil.data.kode,
+      layanan: hasil.data.layanan,
+      status: hasil.data.status,
+      diperbarui: new Date(hasil.data.tanggal + "T00:00:00").toLocaleDateString(
+        "id-ID",
+        {
+          day: "2-digit",
+          month: "long",
+          year: "numeric",
+        },
+      ),
+    };
+  } catch (error) {
+    console.error("Kesalahan cek antrean:", error);
+    throw error;
+  }
 }
 
 (function () {
@@ -429,9 +445,9 @@ async function ambilStatus(nomor) {
   if (!form || !input || !pesan || !hasil) return;
 
   const LABEL = {
-    menunggu: "Menunggu verifikasi",
-    disetujui: "Disetujui",
-    ditolak: "Ditolak",
+    menunggu: "Menunggu antrean",
+    dipanggil: "Sedang dipanggil",
+    selesai: "Pelayanan selesai",
   };
 
   function tampilkan(html) {
@@ -443,24 +459,33 @@ async function ambilStatus(nomor) {
     hasil.classList.remove("buka");
   }
 
-  function langkah(status) {
-    const ujung =
-      status === "disetujui"
-        ? ["selesai", "selesai", "selesai"]
-        : status === "ditolak"
-          ? ["selesai", "selesai", "gagal"]
-          : ["selesai", "aktif", ""];
-    const nama = [
-      "Diajukan",
-      "Diverifikasi",
-      status === "ditolak" ? "Ditolak" : "Disetujui",
-    ];
-    return (
-      '<div class="hasil-langkah">' +
-      nama.map((n, i) => `<div class="${ujung[i]}">${n}</div>`).join("") +
-      "</div>"
-    );
-  }
+  
+
+function langkah(status) {
+  const nama = ["Menunggu", "Dipanggil", "Selesai"];
+
+  const progres = {
+    menunggu: 0,
+    dipanggil: 1,
+    selesai: 2,
+  };
+
+  const tahapAktif = progres[status] ?? 0;
+
+  return (
+    '<div class="hasil-langkah">' +
+    nama
+      .map((n, i) => {
+        const kelas = i <= tahapAktif ? "selesai" : "";
+
+        return `<div class="${kelas}">${n}</div>`;
+      })
+      .join("") +
+    "</div>"
+  );
+}
+
+
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
